@@ -59,6 +59,23 @@ struct AuthController: RouteCollection {
         
         try await user.save(on: req.db)
         
+        print("✅ New user registered: \(user.name) (\(user.id!.uuidString))")
+        
+        // Broadcast user registration to all connected WebSocket clients
+        Task {
+            let registrationMessage: [String: Any] = [
+                "type": "userRegistered",
+                "userId": user.id!.uuidString,
+                "userName": user.name
+            ]
+            
+            if let jsonData = try? JSONSerialization.data(withJSONObject: registrationMessage),
+               let jsonString = String(data: jsonData, encoding: .utf8) {
+                await WebSocketManager.shared.broadcast(message: jsonString)
+                print("📢 Broadcasted user registration to all clients")
+            }
+        }
+        
         // Generate JWT token
         let token = try generateToken(for: user, on: req)
         
@@ -88,6 +105,23 @@ struct AuthController: RouteCollection {
         user.isOnline = true
         user.lastSeen = Date()
         try await user.save(on: req.db)
+        
+        print("✅ User logged in: \(user.name) (\(user.id!.uuidString))")
+        
+        // Broadcast user online status
+        Task {
+            let statusMessage: [String: Any] = [
+                "type": "userStatus",
+                "userId": user.id!.uuidString,
+                "isOnline": true
+            ]
+            
+            if let jsonData = try? JSONSerialization.data(withJSONObject: statusMessage),
+               let jsonString = String(data: jsonData, encoding: .utf8) {
+                await WebSocketManager.shared.broadcast(message: jsonString)
+                print("📢 Broadcasted user online status")
+            }
+        }
         
         // Generate JWT token
         let token = try generateToken(for: user, on: req)
@@ -121,6 +155,23 @@ struct AuthController: RouteCollection {
         user.lastSeen = Date()
         try await user.save(on: req.db)
         
+        print("📌 User logged out: \(user.name)")
+        
+        // Broadcast user offline status
+        Task {
+            let statusMessage: [String: Any] = [
+                "type": "userStatus",
+                "userId": user.id!.uuidString,
+                "isOnline": false
+            ]
+            
+            if let jsonData = try? JSONSerialization.data(withJSONObject: statusMessage),
+               let jsonString = String(data: jsonData, encoding: .utf8) {
+                await WebSocketManager.shared.broadcast(message: jsonString)
+                print("📢 Broadcasted user offline status")
+            }
+        }
+        
         return .ok
     }
     
@@ -135,9 +186,3 @@ struct AuthController: RouteCollection {
         return try req.jwt.sign(payload)
     }
 }
-
-
-
-
-
-
